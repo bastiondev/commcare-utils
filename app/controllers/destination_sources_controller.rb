@@ -33,6 +33,9 @@ class DestinationSourcesController < ApplicationController
   end
 
   def sync
+    unless @destination_source.syncable?
+      return redirect_to destination_path(@destination), alert: 'This source needs a valid https:// URL before it can be synced.'
+    end
     SyncSourceJob.perform_later(@destination_source.id)
     redirect_to destination_path(@destination), notice: 'Sync job has been enqueued for this destination source.'
   end

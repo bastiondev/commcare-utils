@@ -16,14 +16,34 @@ class DestinationSource < ApplicationRecord
     'date_opened' => 'opened_date'
   }
 
+  # Raised when a sync is attempted without a usable source URL. Retrying
+  # can't fix this, so SyncSourceJob discards it.
+  class InvalidUrlError < StandardError; end
+
   belongs_to :destination
 
   before_create :set_default_sensitive_fields
+
+  normalizes :url, with: ->(url) { url.strip }
 
   validates :name, presence: true
   validates :key_column, presence: true
   validates :table_name, presence: true
   validates :destination_id, presence: true
+  validates :url, presence: { message: "is required when daily sync is enabled" }, if: :scheduled_sync?
+  validate :url_is_valid_https, if: -> { url.present? }
+
+  # parse_source always connects with SSL, so only https URLs can be synced
+  def self.valid_source_url? url
+    uri = URI.parse(url.to_s.strip)
+    uri.is_a?(URI::HTTPS) && uri.host.present?
+  rescue URI::InvalidURIError
+    false
+  end
+
+  def syncable?
+    self.class.valid_source_url?(url)
+  end
 
   # Sync a single case from CommCare, formatted in JSON from the API
   # Example
@@ -76,6 +96,8 @@ class DestinationSource < ApplicationRecord
   end
 
   def sync_source
+    raise InvalidUrlError, "Destination source #{id} has a missing or invalid URL: #{url.inspect}" unless syncable?
+
     headers = nil
     start_time = DateTime.now
     num_rows = 0
@@ -101,6 +123,12 @@ class DestinationSource < ApplicationRecord
 
   def set_default_sensitive_fields
     self.sensitive_fields ||= ENV['DEFAULT_SENSITIVE_FIELDS']
+  end
+
+  def url_is_valid_https
+    unless self.class.valid_source_url?(url)
+      errors.add(:url, "must be a valid https:// URL")
+    end
   end
 
 end

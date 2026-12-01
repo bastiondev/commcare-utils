@@ -78,7 +78,10 @@ class Destination < ApplicationRecord
   def database_url_is_valid_uri
     return if database_url.blank?
     begin
-      URI.parse(database_url)
+      uri = URI.parse(database_url.strip)
+      unless %w[postgres postgresql].include?(uri.scheme) && uri.host.present? && uri.path.sub(/\A\//, '').present?
+        errors.add(:database_url, "must be a postgres:// URL including host and database name")
+      end
     rescue URI::InvalidURIError
       errors.add(:database_url, "must be a valid URI")
     end

@@ -56,6 +56,7 @@ class DataForwardJob < ApplicationJob
   def parse_payload(payload)
     payload_str = payload.is_a?(String) ? payload : payload.to_s
     stripped = payload_str.strip
+    raise "Empty payload received (expected JSON or XML)" if stripped.empty?
 
     # Detect format by checking first non-whitespace character
     if stripped.start_with?('{', '[')

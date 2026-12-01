@@ -41,7 +41,7 @@
   <div class="row">
     <div class="col-12 col-lg-12 mb-3">
       <%= form.label :database_url, class: 'form-label form-label-sm' %>
-      <%= form.text_field :database_url, class: 'form-control form-control-sm', required: true %>
+      <%= form.text_field :database_url, class: 'form-control form-control-sm', required: true, pattern: 'postgres(ql)?://.+', placeholder: 'postgres://user:password@host:5432/database' %>
     </div>
   </div>
 
